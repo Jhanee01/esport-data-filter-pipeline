@@ -221,10 +221,11 @@ NAV_ITEMS = [
     ("󰈺", "Statisztika"),
     ("󱕬", "H2H Kereső"),
     ("󰆍", "Konzol"),
+    ("󰔟", "Turnus státusz"),
 ]
 
 # Unicode ikonok — Segoe UI Symbol betűtípussal garantáltan megjelenik
-ICONS = ["◈", "◉", "⊕", "✦", "▤", "⇄", "▸", "✚"]
+ICONS = ["◈", "◉", "⊕", "✦", "▤", "⇄", "▸", "◷"]
 
 _SECTION_BTN_STYLE = (
     "QPushButton{background:transparent;color:#ffffff;"

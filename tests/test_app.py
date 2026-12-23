@@ -59,6 +59,36 @@ def test_dashboard_builds(pipeline):
     app.processEvents()
 
 
+def test_turnus_status_view_switches_blocks_and_lists_players(pipeline):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from conftest import match
+    from PySide6.QtWidgets import QApplication
+
+    from signal_pipeline.store import upsert_matches
+    from signal_pipeline.ui.compat import runtime
+    from signal_pipeline.ui.turnus_status_view import TurnusStatusView
+
+    app = QApplication.instance() or QApplication([])
+    runtime.PIPELINE = pipeline
+    row = match(1, "Ann", "Bob", 2, 1)
+    row.update(venue="Wembley", turnus=8)
+    upsert_matches(pipeline.conn, [row])
+    view = TurnusStatusView()
+    key = ("Wembley", 8)
+    total = len(view._rows)
+    assert view._rows[key].btn.text() == "ON" and view.count_lbl.text().endswith(f"{total} / {total}")
+    view._toggle(key)
+    assert view._rows[key].btn.text() == "OFF" and not pipeline.block_filter.is_on(*key)
+    assert view.count_lbl.text().endswith(f"{total - 1} / {total}")
+    view._select(key)
+    assert "2 játékos" in view.players_title.text()
+    view._set_league("12min")
+    assert ("Etihad", 7) in view._rows and key not in view._rows
+    view.deleteLater()
+    app.processEvents()
+
+
 def test_h2h_compat_reads_the_database(pipeline):
     from conftest import match
 

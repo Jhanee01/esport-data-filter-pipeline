@@ -122,6 +122,26 @@ class Schedule:
         return sorted(out, key=lambda b: (b.start_min, b.venue))
 
 
+def block_players(conn, fmt: str, venue: str, turnus: int, since: str = "") -> list[tuple[str, int, int, str]]:
+    """The players seen in one block: (name, days, matches, last Battle day), regulars first.
+
+    `since` is the first Battle day to count (empty = all the data).
+    """
+    rows = conn.execute(
+        "SELECT player, COUNT(DISTINCT battle_day), COUNT(*), MAX(battle_day) FROM ("
+        " SELECT player1 AS player, battle_day FROM matches"
+        "  WHERE format = :fmt AND venue = :venue AND turnus = :turnus AND battle_day >= :since"
+        " UNION ALL"
+        " SELECT player2, battle_day FROM matches"
+        "  WHERE format = :fmt AND venue = :venue AND turnus = :turnus AND battle_day >= :since"
+        ") WHERE player IS NOT NULL AND player <> ''"
+        " GROUP BY player COLLATE NOCASE"
+        " ORDER BY 2 DESC, 3 DESC, player COLLATE NOCASE",
+        {"fmt": fmt, "venue": venue, "turnus": turnus, "since": since},
+    )
+    return [tuple(r) for r in rows]
+
+
 GRACE_MIN = 20  # results may arrive this long after the venue's next block started
 
 

@@ -37,7 +37,8 @@ flowchart LR
    invents prices for the real upcoming fixtures. Real bookmaker scrapers are private plugins
    (see [docs/writing-an-odds-source.md](docs/writing-an-odds-source.md)).
 3. **Decide.** Every strategy gets each offer plus features (head-to-head and form) computed only
-   from matches that finished before kick-off.
+   from matches that finished before kick-off. Offers of a block that is switched off on the
+   Turnus státusz view are skipped before any strategy sees them.
 4. **Signal.** A new signal is stored once per strategy and offer, and sent to the Telegram chat
    its routing points to: per strategy, per session (day / afternoon / night), or a default.
 5. **Settle.** The resolver matches each signal to the Battle result (players in either order,
@@ -68,6 +69,21 @@ Strategies come from two places and run side by side:
 See [docs/writing-strategies.md](docs/writing-strategies.md) for the rule format, the plugin
 interface and the list of features.
 
+## Turnus status
+
+A Battle day is a grid of blocks: every venue plays one turnus after another. The
+**Turnus státusz** view lists the day's blocks with their start time and session, and gives
+each one an ON/OFF button.
+
+- **OFF** means no strategy signals that block's matches. The engine reads the switch on every
+  cycle, so a change needs no restart.
+- Click a block to see who plays there: on how many days, in how many matches, and when last.
+  The list covers the last 7, 14 or 30 days, or all the data.
+
+![Turnus status](docs/turnus-status.png)
+
+The switches are saved in `data/block_filter.json`. The file lists only the blocks that are off.
+
 ## Design decisions
 
 - **No look-ahead, anywhere.** Live signals and backtests use the same feature function, which
@@ -85,7 +101,8 @@ interface and the list of features.
   as real as the price you typed in.
 - **The schedule is data.** Turnus and session come from the Battle block schedule
   (`data/menetrend.json`, the same file esoccer-battle-mcp ships), not from the clock. The
-  dashboard's turnus bar shows every block of the day and whether its results are in.
+  dashboard's turnus bar shows every block of the day and whether its results are in. The
+  Turnus státusz view and its block switch work on the same blocks.
 - **History is reused, not re-scraped.** The match table has the same columns as
   esoccer-battle-mcp, so a quarter of a million results import in a few seconds.
 
@@ -102,7 +119,7 @@ python -m signal_pipeline ui                          # dashboard
 ```
 
 On Windows you can build a small native launcher with the football icon, like the original
-tool's: run `launcheruild.bat` once, then start the dashboard with **Signal Pipeline.exe** (no
+tool's: run `launcher\build.bat` once, then start the dashboard with **Signal Pipeline.exe** (no
 console window; it uses the project's `.venv`).
 
 Other commands:
@@ -130,7 +147,8 @@ ruff check .
 ```
 
 The tests cover settling, features without look-ahead, rule validation, the plugin loader, the
-engine (idempotence, started matches, a failing strategy), routing, the resolver, the backtest,
+engine (idempotence, started matches, a failing strategy, a switched-off block), routing, the
+block switch, the resolver, the backtest,
 the Battle API parser, the history import, the remote page's auth and a dashboard smoke test.
 
 ## Notes
@@ -138,6 +156,8 @@ the Battle API parser, the history import, the remote page's auth and a dashboar
 - The dashboard is the original tool's own UI code (sidebar, Dashboard, feed, tips, statistics,
   H2H search and console views). It reads its data through `ui/compat`, which serves the pipeline's
   database in the shapes those views expect, so the views themselves are kept as they were.
+  Turnus státusz has the original layout with a new data layer: the blocks come from the
+  schedule, the players from the database, and the button switches the pipeline's block filter.
   The UI is in Hungarian, like the tool it was extracted from; the pipeline code and docs are
   in English.
 - Results come from the unofficial public API behind football.esportsbattle.com. This project

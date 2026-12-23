@@ -3,7 +3,8 @@
 The sidebar, Dashboard, Élő Feed, Tippek, Statisztika, H2H Kereső and Konzol views are the
 original dashboard's code; they read their data through `ui.compat`, which serves the
 pipeline's database in the shapes those views expect. The Strategy Lab is a new view in the
-same style (the original one edited the original bots' configuration).
+same style (the original one edited the original bots' configuration). Turnus státusz keeps
+the original layout on top of the block schedule and the pipeline's block filter.
 """
 
 from __future__ import annotations
@@ -187,6 +188,7 @@ class MainWindow(QMainWindow):
         from .sidebar import Sidebar
         from .stats_view import StatsView
         from .tips_view import TipsView
+        from .turnus_status_view import TurnusStatusView
 
         self.setWindowTitle("Signal pipeline")
         self.resize(1440, 900)
@@ -197,7 +199,7 @@ class MainWindow(QMainWindow):
         layout.setSpacing(0)
 
         # same order as the original sidebar: Dashboard, Élő Feed, Stratégia Labor, Tippek,
-        # Statisztika, H2H Kereső, Konzol
+        # Statisztika, H2H Kereső, Konzol, Turnus státusz
         self.dashboard_view = DashboardView()
         self.labview = LabView(p)
         self.log_view = LogView()
@@ -209,6 +211,7 @@ class MainWindow(QMainWindow):
             StatsView(),
             H2HView(),
             self.log_view,
+            TurnusStatusView(),
         ]
         self.stack = QStackedWidget()
         for view in self.views:
@@ -265,10 +268,13 @@ class MainWindow(QMainWindow):
 
     def _refresh_status(self) -> None:
         last = self.p.last_cycle
+        detail = "Nem fut"
+        if last:
+            detail = f"Utolsó kör: {last.offers} ajánlat, {len(last.new_signals)} új jelzés"
+            if last.blocked:  # offers in blocks switched off on the Turnus státusz view
+                detail += f", {last.blocked} kikapcsolt blokkban"
         self.dashboard_view.on_status_changed(
-            "pipeline",
-            "running" if self.p.running else "stopped",
-            f"Utolsó kör: {last.offers} ajánlat, {len(last.new_signals)} új jelzés" if last else "Nem fut",
+            "pipeline", "running" if self.p.running else "stopped", detail
         )
         for check in self.p.health():
             self.dashboard_view.on_status_changed(check.name, CARD_STATE[check.level], check.message)

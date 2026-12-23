@@ -12,6 +12,7 @@ import time
 
 from . import engine, health, resolver
 from .battle_day import days_back, today_battle_day
+from .block_filter import BlockFilter
 from .collectors import battle_api
 from .config import Settings
 from .odds.base import OddsSource, load_source
@@ -53,6 +54,7 @@ class Pipeline:
         self.loaded = LoadResult()
         self.reload_strategies()
         self.sink = TelegramSink(settings.telegram_token, Routing.load(settings.routing_path))
+        self.block_filter = BlockFilter(settings.block_filter_path)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.last_cycle: engine.CycleReport | None = None
@@ -88,7 +90,12 @@ class Pipeline:
     def cycle(self) -> engine.CycleReport:
         with self.lock:
             report = engine.run_cycle(
-                self.conn, self.source, self.loaded.strategies, self.sink, self.settings.sessions
+                self.conn,
+                self.source,
+                self.loaded.strategies,
+                self.sink,
+                self.settings.sessions,
+                block_filter=self.block_filter,
             )
         self.last_cycle = report
         if report.new_signals:

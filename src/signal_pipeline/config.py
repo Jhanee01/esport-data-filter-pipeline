@@ -43,6 +43,11 @@ class Settings:
         return self.data_dir / "routing.json"
 
     @property
+    def block_filter_path(self) -> Path:
+        """Blocks switched off on the Turnus státusz view."""
+        return self.data_dir / "block_filter.json"
+
+    @property
     def lab_dir(self) -> Path:
         """Strategies created in the Strategy Lab (JSON rules)."""
         return self.data_dir / "lab_strategies"

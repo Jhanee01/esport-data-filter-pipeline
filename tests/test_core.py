@@ -5,13 +5,15 @@ import pytest
 from conftest import BASE, iso, match
 
 from signal_pipeline import backtest, features
-from signal_pipeline.battle_day import battle_day, session_of
+from signal_pipeline.battle_day import battle_day, session_of, to_local
+from signal_pipeline.block_filter import BlockFilter
 from signal_pipeline.config import DEFAULT_SESSIONS
 from signal_pipeline.engine import run_cycle
 from signal_pipeline.markets import profit, settle
 from signal_pipeline.odds.base import OddsSource, Offer, load_source
 from signal_pipeline.odds.demo import DemoOddsSource
 from signal_pipeline.resolver import resolve_pending, summarise
+from signal_pipeline.schedule import Schedule
 from signal_pipeline.sinks.telegram import Routing, TelegramSink
 from signal_pipeline.store import upsert_matches
 from signal_pipeline.strategies import RuleError, RuleStrategy, load_all, save_rule
@@ -176,6 +178,20 @@ def test_engine_skips_started_matches(seeded):
         seeded, FixedSource([offer()]), [RuleStrategy(rule())], None, DEFAULT_SESSIONS, now=KICKOFF
     )
     assert report.new_signals == []
+
+
+def test_engine_skips_switched_off_blocks(seeded, tmp_path):
+    local = to_local(iso(KICKOFF))
+    block = Schedule.bundled().block_at("Wembley", battle_day(local), local.strftime("%H:%M"))
+    switch = BlockFilter(tmp_path / "block_filter.json")
+    switch.set_on(block.venue, block.turnus, False)
+    args = (seeded, FixedSource([offer()]), [RuleStrategy(rule())], None, DEFAULT_SESSIONS)
+    now = KICKOFF - timedelta(hours=1)
+    off = run_cycle(*args, now=now, block_filter=switch)
+    assert off.blocked == 1 and off.evaluated == 0 and off.new_signals == []
+    switch.set_on(block.venue, block.turnus, True)
+    on = run_cycle(*args, now=now, block_filter=switch)
+    assert on.blocked == 0 and len(on.new_signals) == 1
 
 
 def test_engine_survives_broken_strategy(seeded):

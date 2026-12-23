@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 
 from . import features as feat
 from .battle_day import TZ, battle_day, session_of, to_local
+from .block_filter import BlockFilter
 from .odds.base import OddsSource, Offer
 from .schedule import Schedule
 from .sinks.telegram import TelegramSink, format_signal
@@ -28,6 +29,7 @@ MIN_LEAD = timedelta(minutes=1)  # don't signal a match that is about to start
 class CycleReport:
     offers: int = 0
     evaluated: int = 0
+    blocked: int = 0  # offers skipped because their block is switched off
     new_signals: list[int] = field(default_factory=list)
     send_errors: int = 0
     strategy_errors: dict[str, str] = field(default_factory=dict)
@@ -67,6 +69,7 @@ def run_cycle(
     sink: TelegramSink | None,
     sessions: dict[str, tuple[str, str]],
     now: datetime | None = None,
+    block_filter: BlockFilter | None = None,
 ) -> CycleReport:
     now = now or datetime.now(UTC)
     report = CycleReport()
@@ -94,6 +97,9 @@ def run_cycle(
             else None
         )
         session = block.session if block else session_of(local.strftime("%H:%M"), sessions)
+        if block and block_filter and not block_filter.is_on(block.venue, block.turnus):
+            report.blocked += 1
+            continue
         for strategy in strategies:
             if not strategy.enabled or not strategy.wants(offer, session):
                 continue
