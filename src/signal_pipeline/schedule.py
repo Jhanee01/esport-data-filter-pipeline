@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from importlib import resources
 
+from .battle_day import to_local
+
 TOLERANCE_MIN = 10  # a tournament may start this much off its slot
 FORMATS = {"8p": "8min", "12p": "12min"}
 VENUE_ABBR = {
@@ -140,6 +142,32 @@ def block_players(conn, fmt: str, venue: str, turnus: int, since: str = "") -> l
         {"fmt": fmt, "venue": venue, "turnus": turnus, "since": since},
     )
     return [tuple(r) for r in rows]
+
+
+def fill_missing_turnus(conn, schedule: Schedule | None = None) -> int:
+    """Give a turnus and a session to stored matches that have none. Returns the matches updated.
+
+    A block that starts off its slot is stored without a turnus. That usually means the Battle
+    changed its schedule. Once a release ships the new times, this fills the earlier matches in.
+    A block is found by the kick-off of its first match.
+    """
+    sched = schedule or Schedule.bundled()
+    blocks = conn.execute(
+        "SELECT tournament_id, venue, battle_day, MIN(start_utc) FROM matches"
+        " WHERE turnus IS NULL AND tournament_id IS NOT NULL GROUP BY tournament_id"
+    ).fetchall()
+    updated = 0
+    for tournament_id, venue, day, first_utc in blocks:
+        turnus, session = sched.classify(venue, day, to_local(first_utc).strftime("%H:%M"))
+        if turnus is None:
+            continue
+        updated += conn.execute(
+            "UPDATE matches SET turnus = ?, session = ? WHERE tournament_id = ? AND turnus IS NULL",
+            (turnus, session, tournament_id),
+        ).rowcount
+    if updated:
+        conn.commit()
+    return updated
 
 
 GRACE_MIN = 20  # results may arrive this long after the venue's next block started

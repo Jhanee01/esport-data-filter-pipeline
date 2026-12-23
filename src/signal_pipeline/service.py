@@ -16,6 +16,7 @@ from .block_filter import BlockFilter
 from .collectors import battle_api
 from .config import Settings
 from .odds.base import OddsSource, load_source
+from .schedule import fill_missing_turnus
 from .sinks.telegram import Routing, TelegramSink
 from .store import connect
 from .strategies.loader import LoadResult, load_all
@@ -47,6 +48,9 @@ class Pipeline:
         self.lock = threading.RLock()  # one sqlite connection, many threads
         self.ring = _RingHandler()
         logging.getLogger().addHandler(self.ring)
+        filled = fill_missing_turnus(self.conn)  # matches stored before a schedule update
+        if filled:
+            log_collect.info("schedule update: turnus filled in for %d stored matches", filled)
         self.source = source or load_source(
             settings.odds_source,
             **({"conn": self.conn} if settings.odds_source.endswith(":DemoOddsSource") else {}),

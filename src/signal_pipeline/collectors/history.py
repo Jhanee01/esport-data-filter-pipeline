@@ -18,6 +18,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+from ..schedule import fill_missing_turnus
 from ..store import MATCH_COLUMNS
 
 SNAPSHOT_URL = "https://github.com/Jhanee01/esoccer-battle-mcp/releases/download/data-latest/battle.db.gz"
@@ -37,6 +38,7 @@ def import_from_db(conn: sqlite3.Connection, source: Path = DEFAULT_MCP_DB) -> i
         conn.commit()
     finally:
         conn.execute("DETACH DATABASE mcp")
+    fill_missing_turnus(conn)  # the source may have been classified with an older schedule
     return conn.execute("SELECT COUNT(*) FROM matches").fetchone()[0] - before
 
 
